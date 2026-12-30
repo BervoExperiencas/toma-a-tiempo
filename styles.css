@@ -1,0 +1,350 @@
+/* =========================================================================
+   1. VARIABLES DE DISEÑO (tokens)
+   Todos los colores se definen aquí para poder cambiar el tema fácilmente.
+   ========================================================================= */
+:root {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f3f2ef; --border: #e4e2dd;
+  --text: #0a1020; --text-muted: #5b6272;
+  --primary: #0a1020; --primary-hover: #2a3247; --primary-soft: #ecebe6; --on-primary: #ffffff;
+  --gold: #8a6416;
+  --success: #17754f; --success-soft: #e3f3eb;
+  --danger: #b93232; --danger-soft: #fbe9e7;
+  --google: #175cb8; --apple: #0a1020;
+  --radius: 18px; --radius-sm: 12px; --shadow: none;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d14; --surface: #12151f; --surface-2: #1b1f2c; --border: #2b3040;
+    --text: #f2f0ea; --text-muted: #a5abba;
+    --primary: #f2f0ea; --primary-hover: #ffffff; --primary-soft: #262b3a; --on-primary: #0a1020;
+    --gold: #e0b458;
+    --success: #5fd3a2; --success-soft: #15352a;
+    --danger: #ff8a80; --danger-soft: #3a1d1f;
+    --google: #7fb0ff; --apple: #f2f0ea;
+  }
+}
+
+/* =========================================================================
+   2. ESTILOS BASE
+   ========================================================================= */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  /* env(safe-area-inset-*) respeta la muesca y la barra de inicio del iPhone */
+  padding: calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+           calc(64px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+
+header.app-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.logo {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary), #8b5cf6);
+  display: grid; place-items: center;
+  color: var(--text); font-size: 22px;
+  flex-shrink: 0;
+}
+header h1 { font-size: 1.4rem; margin: 0; letter-spacing: -.01em; }
+header p { margin: 0; color: var(--text-muted); font-size: .92rem; }
+
+/* Rejilla principal: formulario + listado (1 columna en móvil) */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+@media (min-width: 900px) {
+  .layout { grid-template-columns: 400px 1fr; align-items: start; }
+  .layout > .card:first-child { position: sticky; top: 20px; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px;
+}
+.card h2 {
+  font-size: 1.05rem;
+  margin: 0 0 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.card.editing { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft), var(--shadow); }
+
+/* =========================================================================
+   3. FORMULARIO
+   ========================================================================= */
+.field { margin-bottom: 16px; }
+.field > label, .field-label {
+  display: block;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+input, select {
+  width: 100%;
+  font: inherit;
+  font-size: .95rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+input[aria-invalid="true"] { border-color: var(--danger); }
+
+/* Control segmentado (frecuencia / tipo de fin) */
+.segmented {
+  display: flex;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  gap: 3px;
+}
+.segmented label {
+  flex: 1;
+  text-align: center;
+  font-size: .85rem;
+  padding: 7px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: background .15s, color .15s;
+  user-select: none;
+}
+.segmented input { position: absolute; opacity: 0; pointer-events: none; width: 1px; }
+.segmented label:has(input:checked) {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0,0,0,.1);
+}
+.segmented label:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--primary); }
+
+/* Lista de horarios */
+.times-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.time-item {
+  display: flex; align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding-right: 4px;
+}
+.time-item input {
+  border: none; background: transparent; width: 110px; padding: 8px 6px 8px 10px;
+}
+.time-item input:focus { box-shadow: none; }
+.time-item:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+
+.hint { font-size: .8rem; color: var(--text-muted); margin-top: 6px; }
+.hidden { display: none !important; }
+.form-buttons { display: flex; gap: 8px; }
+.form-buttons .btn-primary { flex: 1; }
+
+/* =========================================================================
+   4. BOTONES
+   ========================================================================= */
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: .55; cursor: progress; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .15s, transform .08s, border-color .15s, color .15s;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 12px; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-ghost { background: transparent; color: var(--primary); border-color: var(--border); }
+.btn-ghost:hover { background: var(--primary-soft); }
+.btn-sm { padding: 7px 11px; font-size: .82rem; }
+.btn-icon {
+  background: transparent; border: none; color: var(--text-muted);
+  width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center;
+  font-size: 1rem;
+}
+.btn-icon:hover { background: var(--danger-soft); color: var(--danger); }
+.btn-google { background: transparent; color: var(--google); border-color: var(--border); }
+.btn-google:hover { background: var(--primary-soft); }
+.btn-apple { background: transparent; color: var(--apple); border-color: var(--border); }
+.btn-apple:hover { background: var(--surface-2); }
+.btn-danger { background: transparent; color: var(--danger); border-color: transparent; }
+.btn-danger:hover { background: var(--danger-soft); }
+.btn-danger-outline { background: transparent; color: var(--danger); border-color: var(--border); }
+.btn-danger-outline:hover { background: var(--danger-soft); border-color: var(--danger); }
+
+/* =========================================================================
+   5. PANEL DE GOOGLE CALENDAR
+   ========================================================================= */
+.gbar {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.gbar-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.gbar-status { font-size: .88rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+.dot.on { background: var(--success); }
+.gbar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.gbar details { margin-top: 12px; font-size: .84rem; color: var(--text-muted); }
+.gbar summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.gbar ol { padding-left: 20px; margin: 8px 0; }
+.gbar code {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+  padding: 1px 5px; font-size: .8rem; word-break: break-all;
+}
+.client-row { display: flex; gap: 8px; margin-top: 8px; }
+.client-row input { font-size: .85rem; padding: 8px 10px; }
+
+/* =========================================================================
+   6. LISTADO DE MEDICAMENTOS
+   ========================================================================= */
+.med-list { display: flex; flex-direction: column; gap: 14px; }
+.med {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  background: var(--surface);
+  animation: fadeIn .25s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.med.removing { animation: fadeOut .2s ease forwards; }
+@keyframes fadeOut { to { opacity: 0; transform: scale(.97); } }
+
+.med-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.med-name { font-weight: 700; font-size: 1.05rem; margin: 0; }
+.med-dose { color: var(--text-muted); font-size: .9rem; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.badge {
+  display: inline-block; font-size: .72rem; font-weight: 700;
+  padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.badge-active { background: var(--success-soft); color: var(--success); }
+.badge-future { background: var(--primary-soft); color: var(--primary); }
+.badge-done { background: var(--surface-2); color: var(--text-muted); }
+.badge-sync { background: var(--primary-soft); color: var(--google); text-transform: none; letter-spacing: 0; }
+.badge-stale { background: var(--danger-soft); color: var(--danger); text-transform: none; letter-spacing: 0; }
+
+.med-meta {
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  margin: 10px 0 12px; font-size: .85rem; color: var(--text-muted);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chip {
+  background: var(--primary-soft); color: var(--primary);
+  font-weight: 600; font-size: .82rem; padding: 4px 10px; border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.med-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.med-actions .spacer { flex: 1; }
+
+/* Panel desplegable con un enlace de Google por cada toma (modo sin conexión) */
+.gpanel {
+  margin-top: 12px; padding: 12px; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px dashed var(--border);
+}
+.gpanel p { margin: 0 0 8px; font-size: .82rem; color: var(--text-muted); }
+.gpanel .links { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.empty {
+  text-align: center; padding: 40px 16px; color: var(--text-muted);
+}
+.empty .big { font-size: 2.4rem; margin-bottom: 6px; }
+
+.info {
+  margin-top: 18px; font-size: .82rem; color: var(--text-muted);
+  background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px;
+}
+.info strong { color: var(--text); }
+
+/* =========================================================================
+   7. NOTIFICACIONES TIPO "TOAST"
+   ========================================================================= */
+#toast-zone {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 8px; z-index: 50;
+  width: calc(100% - 32px); max-width: 420px;
+}
+.toast {
+  background: var(--text); color: var(--bg);
+  padding: 12px 16px; border-radius: 10px; font-size: .9rem;
+  box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  animation: fadeIn .2s ease;
+}
+.toast.error { background: #b93232; color: #fff; }
+
+@media (max-width: 480px) {
+  .card { padding: 18px 16px; }
+  .med-actions .btn, .gbar-actions .btn { flex: 1 1 auto; }
+  .med-actions .spacer { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Marca, instalación, copia y pie ---------- */
+.btn { min-height: 40px; }
+.btn-primary { color: var(--on-primary) !important; }
+input, select { font-size: 16px !important; } /* evita el zoom automático en iPhone */
+header.app-header { flex-wrap: wrap; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+header h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.05; }
+header p { margin-top: 4px; }
+.logo { background: none; width: 48px; height: 48px; }
+.logo img { width: 100%; height: 100%; border-radius: 12px; display: block; }
+.header-actions { margin-left: auto; }
+.data { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
+.data h3 { margin: 0 0 4px; font-size: 1rem; }
+.data p { margin: 0 0 12px; font-size: .9rem; color: var(--text-muted); }
+.data-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.notice { margin: 20px 0 0; font-size: .88rem; color: var(--text-muted); max-width: 75ch; }
+.app-footer { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; font-size: .9rem; color: var(--text-muted); }
+.app-footer a { color: inherit; }
+.app-footer .by { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 600; margin-right: auto; min-height: 40px; }
+.app-footer .by svg { height: 18px; width: auto; fill: currentColor; }
+dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); max-width: 420px; width: calc(100% - 32px); padding: 24px; }
+dialog::backdrop { background: rgba(5, 8, 16, .55); }
+dialog h2 { margin: 0 0 10px; font-size: 1.25rem; letter-spacing: -.02em; }
+dialog p, dialog ol { font-size: .95rem; line-height: 1.5; }
+dialog ol { padding-left: 1.2em; }
+dialog .data-actions { margin-top: 18px; }
+
+.app-footer a { display: inline-flex; align-items: center; min-height: 40px; }
+.time-item input { min-width: 0; width: 152px !important; }
+.btn-icon { width: 40px !important; height: 40px !important; }

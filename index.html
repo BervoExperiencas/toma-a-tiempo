@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toma a Tiempo: tus medicinas, a su hora</title>
+<meta name="description" content="Recordatorio de medicamentos gratis y sin registro. Tus datos se quedan en tu dispositivo.">
+<link rel="canonical" href="https://www.bervo.es/lo-que-creamos/toma-a-tiempo/">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- Solo se permite hablar con Google, y solo si la persona conecta su calendario -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Toma a Tiempo">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d14" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="container">
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="app-header">
+    <div class="logo" aria-hidden="true"><img src="icons/icon-192.png" alt="" width="48" height="48"></div>
+    <div>
+      <h1>Toma a Tiempo</h1>
+      <p>Anota tus medicinas y recibe el aviso en tu calendario.</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="install-btn">Instalar en el teléfono</button>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- ===================== FORMULARIO (alta y edición) ===================== -->
+    <section class="card" id="form-card" aria-labelledby="form-title">
+      <h2 id="form-title">Nuevo medicamento</h2>
+
+      <form id="med-form" novalidate>
+        <div class="field">
+          <label for="name">Nombre del medicamento</label>
+          <input id="name" type="text" placeholder="Ej: Amoxicilina 500 mg" required autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="dose">Dosis</label>
+          <input id="dose" type="text" placeholder="Ej: 1 pastilla, 5 ml" required autocomplete="off">
+        </div>
+
+        <!-- Frecuencia -->
+        <div class="field">
+          <span class="field-label" id="freq-label">Frecuencia</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="freq-label">
+            <label><input type="radio" name="frequency" value="daily" checked><span>Diaria</span></label>
+            <label><input type="radio" name="frequency" value="hours"><span>Cada X horas</span></label>
+            <label><input type="radio" name="frequency" value="alternate"><span>Días alternos</span></label>
+          </div>
+        </div>
+
+        <!-- Solo visible con "Cada X horas" -->
+        <div class="field hidden" id="interval-field">
+          <label for="interval">Intervalo entre tomas</label>
+          <select id="interval">
+            <option value="4">Cada 4 horas (6 tomas/día)</option>
+            <option value="6">Cada 6 horas (4 tomas/día)</option>
+            <option value="8" selected>Cada 8 horas (3 tomas/día)</option>
+            <option value="12">Cada 12 horas (2 tomas/día)</option>
+            <option value="24">Cada 24 horas (1 toma/día)</option>
+          </select>
+          <p class="hint">Indica la hora de la primera toma y el resto se calcula solo.</p>
+        </div>
+
+        <!-- Horarios -->
+        <div class="field">
+          <span class="field-label">Horarios de toma</span>
+          <div class="times-list" id="times-list"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="add-time">+ Añadir hora</button>
+        </div>
+
+        <!-- Periodo -->
+        <div class="field">
+          <label for="start">Fecha de inicio</label>
+          <input id="start" type="date" required>
+        </div>
+
+        <div class="field">
+          <span class="field-label" id="end-label">Fin del tratamiento</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="end-label" style="margin-bottom:10px">
+            <label><input type="radio" name="endMode" value="days" checked><span>Nº de días</span></label>
+            <label><input type="radio" name="endMode" value="date"><span>Fecha de fin</span></label>
+          </div>
+          <input id="days" type="number" min="1" max="3650" value="7" aria-label="Número de días">
+          <input id="end" type="date" class="hidden" aria-label="Fecha de fin">
+          <p class="hint" id="period-summary"></p>
+          <p class="hint">¿Es para siempre? Pon 365 días. El último día, tu calendario te avisará para renovarlo.</p>
+        </div>
+
+        <!-- Alarma -->
+        <div class="field">
+          <label for="alarm">Aviso previo</label>
+          <select id="alarm">
+            <option value="0">A la hora exacta</option>
+            <option value="5">5 minutos antes</option>
+            <option value="10">10 minutos antes</option>
+            <option value="15" selected>15 minutos antes</option>
+            <option value="30">30 minutos antes</option>
+          </select>
+        </div>
+
+        <div class="form-buttons">
+          <button type="submit" class="btn btn-primary" id="submit-btn">Guardar medicamento</button>
+          <button type="button" class="btn btn-ghost hidden" id="cancel-edit">Cancelar</button>
+        </div>
+        <p class="hint hidden" id="edit-hint"></p>
+      </form>
+    </section>
+
+    <!-- ===================== LISTADO ===================== -->
+    <section class="card" aria-labelledby="list-title">
+      <h2 id="list-title">
+        <span>Mis medicamentos <span id="count" style="color:var(--text-muted);font-weight:500"></span></span>
+        <button type="button" class="btn btn-apple btn-sm hidden" id="export-all">Exportar todo (.ics)</button>
+      </h2>
+
+      <!-- Panel de conexión con Google Calendar -->
+      <div class="gbar hidden" id="gbar">
+        <div class="gbar-head">
+          <span class="gbar-status"><span class="dot" id="g-dot"></span><span id="g-status">Google Calendar: sin conectar</span></span>
+          <button type="button" class="btn btn-google btn-sm" id="g-connect">Conectar con Google</button>
+        </div>
+
+        <div class="gbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="g-import" title="Recupera en este dispositivo los medicamentos que ya están en tu Google Calendar">Traer de Google Calendar</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="g-sync-all" title="Borra los recordatorios existentes de cada medicamento y crea los nuevos">Actualizar todos en el calendario</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="g-delete-all" title="Borra del calendario todos los recordatorios creados por esta app">Eliminar todos del calendario</button>
+        </div>
+
+        
+      </div>
+
+      <div id="med-list" class="med-list"></div>
+
+      <div class="info">
+        <strong>El aviso te llega desde tu calendario.</strong> Añade cada medicina y permite las notificaciones del calendario en tu teléfono.<br>
+        <strong>Android o Gmail:</strong> usa el botón de Google Calendar y revisa los minutos de aviso.<br>
+        <strong>iPhone, Mac u Outlook:</strong> usa el archivo .ics y elige «Añadir todo».
+      </div>
+
+      <div class="data">
+        <h3>Tus datos son tuyos</h3>
+        <p>La lista se guarda solo en este dispositivo. Puede perderse si borras los datos del navegador o si pasas días sin abrirla en Safari. Descarga una copia de vez en cuando.</p>
+        <div class="data-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="backup-save">Descargar copia</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="backup-load">Restaurar copia</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="wipe">Borrar todo de este dispositivo</button>
+          <input type="file" id="backup-file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+  <p class="notice">Toma a Tiempo solo recuerda lo que tú escribes. No es un producto sanitario, no recomienda dosis ni comprueba interacciones, y un aviso puede fallar. Sigue siempre las indicaciones de tu médico o farmacéutico.</p>
+  <div class="app-footer">
+    <a class="by" href="https://www.bervo.es/" target="_blank" rel="noopener">Hecho por <svg viewBox="0 0 2669 754" role="img" aria-label="bervo."><path fill-rule="evenodd" d="M292.5 748.0C323.3 745.7 350.6 741.3 375.4 734.5C410.2 725.0 441.1 709.1 462.4 689.9C489.8 665.1 512.0 623.9 524.5 574.5C537.2 524.5 541.6 464.3 536.4 411.8C523.0 276.2 441.8 175.1 331.2 156.0C313.8 153.0 289.5 151.7 275.3 153.0C254.3 154.9 238.7 159.5 218.9 169.7C189.3 184.8 163.7 210.2 147.3 240.8L142.0 250.5L142.0 166.0C142.0 112.3 141.6 79.1 140.9 75.0C135.5 41.0 109.5 12.4 75.5 2.9C68.1 0.8 64.9 0.6 33.8 0.2L0.0 -0.2L0.0 232.7C0.0 360.7 0.5 478.8 1.0 495.0C3.0 557.8 9.5 592.4 25.5 625.5C37.7 650.7 55.4 670.9 83.7 691.7C125.2 722.3 182.3 743.8 234.5 748.3C243.8 749.1 279.6 748.9 292.5 748.0ZM239.7 602.4C204.8 596.1 178.2 575.2 160.7 540.4C151.9 522.8 146.0 501.7 142.9 476.5C141.3 463.8 141.3 428.6 142.9 415.5C148.4 368.2 166.0 332.0 194.0 310.8C228.7 284.4 288.4 282.3 325.4 306.1C355.3 325.2 374.5 360.3 381.7 408.7C384.1 425.1 384.1 465.5 381.7 482.7C376.0 523.8 361.4 555.4 338.3 577.0C324.1 590.3 306.4 598.9 285.6 602.5C274.5 604.4 250.4 604.4 239.7 602.4Z"/><path fill-rule="evenodd" d="M877.5 748.5C919.6 746.7 977.1 736.7 1012.5 724.8C1025.5 720.5 1039.0 714.6 1039.0 713.3C1039.0 712.6 1001.6 664.7 960.9 613.3L952.1 602.2L948.3 603.0C941.8 604.5 917.1 607.9 904.7 609.0C886.4 610.6 852.1 610.4 837.2 608.5C801.2 603.8 774.4 592.0 752.8 571.2C735.9 554.9 726.0 536.4 721.5 512.9C720.7 508.4 720.0 504.6 720.0 504.4C720.0 504.2 798.3 504.0 893.9 504.0L1067.8 504.0L1068.4 500.2C1071.5 479.7 1071.6 412.8 1068.6 387.0C1059.5 308.8 1035.7 254.3 992.8 213.4C951.7 174.2 900.0 154.2 833.0 151.4C740.3 147.7 656.3 192.9 607.9 272.6C579.3 319.6 565.0 370.2 562.0 433.9C560.0 478.7 564.5 521.4 575.4 561.1C588.5 608.8 614.5 652.1 647.2 681.0C695.4 723.6 754.6 745.8 828.0 748.9C845.1 749.7 850.7 749.6 877.5 748.5ZM720.5 390.8C720.7 389.5 721.4 385.6 722.0 382.0C726.2 357.2 735.8 331.4 746.6 316.4C760.1 297.3 780.5 284.0 802.9 279.5C814.7 277.1 840.4 277.8 850.8 280.9C865.9 285.3 878.2 293.2 890.6 306.3C903.8 320.3 912.5 337.7 917.4 360.0C919.4 369.4 922.0 387.2 922.0 392.0C922.0 392.7 890.2 393.0 821.0 393.0L720.0 393.0L720.5 390.8Z"/><path fill-rule="evenodd" d="M1255.6 745.2C1254.9 740.1 1252.7 706.0 1251.0 677.5C1245.9 586.3 1245.2 481.9 1249.5 436.3C1256.0 368.5 1276.3 331.4 1318.5 310.3C1345.2 296.9 1377.6 291.0 1425.2 291.0L1447.0 291.0L1447.0 221.1L1447.0 151.2L1438.8 150.8C1424.9 150.2 1370.8 151.9 1350.9 153.5C1284.7 158.8 1238.9 170.6 1203.7 191.4C1141.3 228.1 1109.1 297.2 1098.6 417.0C1092.2 489.8 1092.8 593.9 1100.5 719.8C1101.3 733.2 1102.0 745.5 1102.0 747.1L1102.0 750.0L1179.1 750.0L1256.2 750.0L1255.6 745.2Z"/><path fill-rule="evenodd" d="M1920.1 450.5C1978.3 286.0 2026.0 151.1 2026.0 150.7C2026.0 150.2 1998.2 150.0 1964.2 150.2C1905.0 150.6 1902.2 150.7 1894.9 152.7C1874.1 158.5 1861.3 169.6 1851.4 190.5C1848.4 196.9 1831.3 251.0 1791.4 380.8C1760.7 480.5 1735.3 561.5 1734.9 560.8C1734.6 560.1 1709.1 467.6 1678.4 355.2L1622.5 151.0L1542.9 151.0L1463.2 151.0L1505.5 278.2C1528.7 348.2 1573.5 483.0 1605.0 577.8L1662.4 750.0L1738.3 749.8L1814.3 749.5L1920.1 450.5Z"/><path fill-rule="evenodd" d="M2298.9 751.5C2329.1 747.3 2352.7 740.2 2378.5 727.6C2404.5 714.8 2423.9 701.0 2443.5 681.5C2483.4 641.5 2510.1 586.1 2520.9 521.0C2530.8 461.0 2527.5 393.2 2512.1 342.2C2489.6 267.6 2448.1 213.4 2387.5 179.7C2369.3 169.5 2344.2 159.8 2323.2 154.9C2289.6 147.0 2244.8 145.9 2209.6 152.0C2158.0 161.1 2111.7 185.2 2074.4 222.4C2028.3 268.6 2000.8 329.8 1991.8 406.5C1990.1 421.1 1990.1 478.7 1991.8 493.5C1994.9 520.7 1999.9 544.6 2007.0 566.6C2042.3 675.8 2123.0 742.6 2232.0 753.0C2245.5 754.2 2285.3 753.4 2298.9 751.5ZM2236.3 606.9C2211.8 604.0 2191.4 594.4 2174.4 577.5C2150.7 554.1 2136.3 519.6 2131.9 475.7C2130.2 458.0 2131.2 418.8 2133.9 403.5C2140.5 365.4 2153.3 338.6 2174.7 317.9C2183.6 309.3 2188.5 305.8 2198.7 300.6C2214.8 292.5 2231.2 289.0 2252.6 289.0C2285.3 289.0 2310.5 298.5 2330.5 318.4C2351.5 339.2 2364.7 368.5 2370.6 407.5C2373.2 424.4 2373.2 469.2 2370.7 486.5C2359.9 558.3 2323.8 600.5 2267.5 607.0C2257.2 608.1 2246.7 608.1 2236.3 606.9Z"/><path fill-rule="evenodd" d="M2624.5 747.0C2644.8 740.8 2660.2 725.3 2666.5 705.0C2669.1 696.8 2669.7 669.2 2667.7 658.2C2664.1 639.5 2651.8 622.9 2635.5 614.8C2624.7 609.4 2620.4 608.5 2605.5 608.5C2592.4 608.6 2590.9 608.8 2582.2 611.8C2560.3 619.3 2545.4 632.3 2535.1 652.7C2529.6 663.7 2527.6 672.9 2527.6 687.0C2527.6 698.1 2527.9 700.4 2530.4 707.5C2538.3 730.2 2557.4 745.9 2581.0 749.0C2592.5 750.5 2616.5 749.4 2624.5 747.0Z"/></svg></a>
+    <a href="https://www.bervo.es/lo-que-creamos/" target="_blank" rel="noopener">Más herramientas gratis</a>
+    <a href="privacidad/">Privacidad</a>
+  </div>
+  </footer>
+</div>
+
+<dialog id="g-dialog" aria-labelledby="gd-title">
+  <h2 id="gd-title">Conectar con tu Google</h2>
+  <p>Entras con tu propia cuenta. La app crea, actualiza y borra en tu calendario los avisos de tus medicinas.</p>
+  <p>El permiso de Google abarca los eventos de tu calendario. La app solo modifica los que ha creado ella.</p>
+  <p>La conexión es directa entre tu dispositivo y Google. Bervo no ve ni guarda tu cuenta, tu calendario ni tus medicinas.</p>
+  <p>Si compartes tu calendario, esas personas podrán ver el nombre de la medicina.</p>
+  <div class="data-actions">
+    <button type="button" class="btn btn-google" id="g-go" disabled>Continuar con Google</button>
+    <button type="button" class="btn btn-ghost" data-close>Ahora no</button>
+  </div>
+</dialog>
+
+<dialog id="i-dialog" aria-labelledby="id-title">
+  <h2 id="id-title">Instalar en el teléfono</h2>
+  <ol id="i-steps"></ol>
+  <div class="data-actions"><button type="button" class="btn btn-primary" data-close>Entendido</button></div>
+</dialog>
+
+<div id="toast-zone" aria-live="assertive"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
