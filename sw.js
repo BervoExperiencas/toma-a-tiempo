@@ -1,10 +1,11 @@
-/* Guarda los archivos de la app para que abra sin internet. No guarda datos personales. */
-const CACHE = 'toma-a-tiempo-v4';
+/* Al publicar cambios, sube el número de CACHE y el ?v= de index.html y privacidad/.
+   Guarda los archivos de la app para que abra sin internet. No guarda datos personales. */
+const CACHE = 'toma-a-tiempo-v6';
 const FILES = ['./', 'styles.css', 'config.js', 'app.js', 'manifest.webmanifest', 'privacidad/',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

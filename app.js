@@ -765,7 +765,7 @@ function downloadICS(list, filename) {
   a.remove();
   // Liberamos memoria tras dar tiempo al navegador a iniciar la descarga
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast(IS_APPLE ? 'Confirma en la ventana de tu calendario. Si no se abre sola, abre el archivo descargado.'
+  toast(IS_APPLE ? 'Pulsa «Agregar» o «Añadir» y cierra la ventana con la X. Si no se abre sola, abre el archivo descargado.'
     : 'Archivo descargado. Ábrelo para añadirlo a tu calendario.', false, 8000);
 }
 
@@ -1426,6 +1426,8 @@ function init() {
     downloadICS(current, 'medicacion-completa.ics');
     markSent(current);
   });
+  $('#help-apple').classList.toggle('hidden', !IS_APPLE);
+  $('#nd-apple').classList.toggle('hidden', !IS_APPLE);
   $('#test-main').textContent = IS_APPLE ? 'Probar un aviso' : 'Probar en Google Calendar';
   $('#test-other').textContent = IS_APPLE ? 'Probar en Google Calendar' : 'Probar en otro calendario';
   const testFile = () => downloadICS([testMed()], 'aviso-de-prueba.ics');

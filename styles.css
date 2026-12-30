@@ -372,3 +372,4 @@ input::-webkit-date-and-time-value { text-align: left; }
   .badges { justify-content: flex-start; }
   .card h2 { flex-wrap: wrap; }
 }
+.info .data-actions { margin-bottom: 12px; }

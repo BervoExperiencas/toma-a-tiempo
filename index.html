@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -154,6 +154,7 @@
           <button type="button" class="btn btn-ghost btn-sm" id="test-main">Probar un aviso</button>
           <button type="button" class="btn btn-ghost btn-sm" id="test-other">Probar en otro calendario</button>
         </div>
+        <p id="help-apple" class="hidden"><strong>En el calendario de Apple,</strong> pulsa «Agregar» o «Añadir» y cierra esa ventana con la X. Si nunca lo has usado, abre antes la app Calendario y permite las notificaciones.</p>
         <p><strong>En Google Calendar,</strong> cambia la notificación a 0 minutos antes de guardar: si no, usará tu aviso habitual, que puede ser de una hora.</p>
         <p>Si no suena, permite las notificaciones del calendario en los ajustes del teléfono y revisa que no esté en silencio.</p>
       </div>
@@ -196,6 +197,7 @@
 <dialog id="n-dialog" aria-labelledby="nd-title">
   <h2 id="nd-title">Guardado. Falta un paso</h2>
   <p id="nd-text"></p>
+  <p id="nd-apple" class="hidden">Se abrirá una ventana: pulsa «Agregar» o «Añadir» y ciérrala con la X.</p>
   <div class="data-actions stack">
     <button type="button" class="btn btn-primary" id="nd-main">Añadir al calendario</button>
     <button type="button" class="btn btn-ghost" id="nd-other">Uso otro calendario</button>
@@ -211,7 +213,7 @@
 
 <div id="toast-zone" aria-live="assertive"></div>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
