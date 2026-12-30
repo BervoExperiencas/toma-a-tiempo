@@ -17,8 +17,21 @@ const LONG_TREATMENT_DAYS = 90;
 const FREQ_LABELS = {
   daily: 'Diaria',
   hours: 'Cada {n} h',
-  alternate: 'Días alternos'
+  alternate: 'Días alternos',
+  weekly: 'Semanal'
 };
+
+/** Días entre una toma y la siguiente de la misma hora. */
+const FREQ_STEP = { daily: 1, hours: 1, alternate: 2, weekly: 7 };
+
+/** Duración de los avisos cuando el tratamiento no tiene fecha de fin. */
+const ONGOING_DAYS = 365;
+
+/** Nombre del evento de prueba. No se importa como medicina. */
+const TEST_NAME = 'Aviso de prueba';
+
+/** iPhone, iPad y Mac abren el archivo de calendario directamente. */
+const IS_APPLE = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 
 /** Estado de la aplicación: la lista de medicamentos guardados. */
 let meds = loadMeds();
@@ -142,11 +155,10 @@ function treatmentDays(med) {
 /**
  * Cuántas veces se repite cada horario.
  * - Diaria / cada X horas: una vez por día.
- * - Días alternos: un día sí, uno no → la mitad redondeando hacia arriba.
+ * - Días alternos o semanal: una vez cada 2 o 7 días, redondeando hacia arriba.
  */
 function occurrenceCount(med) {
-  const days = treatmentDays(med);
-  return med.frequency === 'alternate' ? Math.ceil(days / 2) : days;
+  return Math.ceil(treatmentDays(med) / FREQ_STEP[med.frequency]);
 }
 
 /**
@@ -160,9 +172,8 @@ function occurrenceCount(med) {
 function buildSeries(med) {
   const start = parseDate(med.start);
   const firstMin = timeToMinutes(med.times[0]);
-  const rrule = med.frequency === 'alternate'
-    ? `FREQ=DAILY;INTERVAL=2;COUNT=${occurrenceCount(med)}`
-    : `FREQ=DAILY;COUNT=${occurrenceCount(med)}`;
+  const every = { alternate: 'FREQ=DAILY;INTERVAL=2', weekly: 'FREQ=WEEKLY' }[med.frequency] || 'FREQ=DAILY';
+  const rrule = `${every};COUNT=${occurrenceCount(med)}`;
 
   return med.times.map((time) => {
     const [h, m] = time.split(':').map(Number);
@@ -196,6 +207,11 @@ function calendarSeries(med) {
   return series;
 }
 
+/** Una sola toma: el evento va sin repetición. */
+function isSingle(serie) {
+  return serie.rrule.endsWith(';COUNT=1');
+}
+
 /** Texto de la frecuencia para mostrar en pantalla. */
 function frequencyText(med) {
   return FREQ_LABELS[med.frequency].replace('{n}', med.interval);
@@ -214,7 +230,7 @@ function nextDose(med) {
   const now = new Date();
   let best = null;
   for (const s of buildSeries(med)) {
-    const step = med.frequency === 'alternate' ? 2 : 1;
+    const step = FREQ_STEP[med.frequency];
     const total = occurrenceCount(med);
     // Saltamos directamente a la ocurrencia más cercana a "hoy"
     let i = Math.max(0, Math.floor(diffDays(s.begin, now) / step));
@@ -383,7 +399,7 @@ function googleEventBody(med, serie) {
     description: eventDescription(med, serie),
     start: { dateTime: serie.from, timeZone: tz },
     end: { dateTime: serie.to, timeZone: tz },
-    recurrence: [`RRULE:${serie.rrule}`],
+    ...(isSingle(serie) ? {} : { recurrence: [`RRULE:${serie.rrule}`] }),
     transparency: 'transparent', // No marca la agenda como "ocupado"
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: Number(med.alarm) || 0 }] },
     extendedProperties: { private: medPrivateProps(med) }
@@ -434,7 +450,7 @@ function medFromEvent(ev) {
   const time = get(/^Toma de las (\d{2}:\d{2})/m);
   const freqText = get(/^Toma de las \d{2}:\d{2} · (.+)$/m) || '';
   const period = d.match(/^Tratamiento: del (\d{4}-\d{2}-\d{2}) al (\d{4}-\d{2}-\d{2})$/m);
-  if (!name || !dose || !time || !period) return null;
+  if (!name || !dose || !time || !period || name === TEST_NAME) return null;
 
   const hours = freqText.match(/Cada (\d+) h/);
   const alarm = ev.reminders?.overrides?.[0]?.minutes ?? Number(get(/^Aviso(?: recomendado)?: (\d+) min/m) || 0);
@@ -442,7 +458,7 @@ function medFromEvent(ev) {
       id: priv.medId || null,
       name, dose,
       times: [time],
-      frequency: hours ? 'hours' : /alternos/i.test(freqText) ? 'alternate' : 'daily',
+      frequency: hours ? 'hours' : /alternos/i.test(freqText) ? 'alternate' : /semanal/i.test(freqText) ? 'weekly' : 'daily',
       interval: hours ? Number(hours[1]) : 8,
       start: period[1], end: period[2],
       alarm
@@ -648,7 +664,7 @@ function googleCalendarUrl(med, serie) {
     text: eventTitle(med, serie),
     dates: `${toCalStamp(serie.from)}/${toCalStamp(serie.to)}`,
     details: eventDescription(med, serie).replace(/^Aviso: /m, 'Aviso recomendado: '),
-    recur: `RRULE:${serie.rrule}`,
+    ...(isSingle(serie) ? {} : { recur: `RRULE:${serie.rrule}` }),
     ctz: deviceTimeZone()
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -707,7 +723,7 @@ function icsEventsFor(med) {
     `DTSTAMP:${stamp}`,
     `DTSTART:${toCalStamp(s.from)}`,   // Hora flotante = hora local del dispositivo
     `DTEND:${toCalStamp(s.to)}`,
-    `RRULE:${s.rrule}`,
+    ...(isSingle(s) ? [] : [`RRULE:${s.rrule}`]),
     `SUMMARY:${icsEscape(eventTitle(med, s))}`,
     `DESCRIPTION:${icsEscape(eventDescription(med, s))}`,
     'CATEGORIES:Medicación',
@@ -749,7 +765,37 @@ function downloadICS(list, filename) {
   a.remove();
   // Liberamos memoria tras dar tiempo al navegador a iniciar la descarga
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast(`Archivo «${filename}» generado. Ábrelo para añadirlo a tu calendario.`);
+  toast(IS_APPLE ? 'Confirma en la ventana de tu calendario. Si no se abre sola, abre el archivo descargado.'
+    : 'Archivo descargado. Ábrelo para añadirlo a tu calendario.', false, 8000);
+}
+
+/* ---------- ¿Ha pasado ya al calendario? ----------
+   Sin conexión directa no podemos comprobarlo: anotamos que la persona lo envió. */
+function markSent(list) {
+  list.forEach((m) => { m.sentFp = calendarFingerprint(m); });
+  saveMeds();
+  list.forEach((m) => {
+    const el = listEl.querySelector(`.med[data-id="${m.id}"] .sent`);
+    if (!el) return;
+    el.closest('.med').classList.add('is-sent');
+    el.outerHTML = sentBadge(m);
+  });
+}
+
+function sentBadge(med) {
+  if (med.gSyncedAt || treatmentStatus(med) === 'done') return '<span class="sent"></span>';
+  if (!med.sentFp) return '<span class="badge badge-stale sent">Sin avisos todavía</span>';
+  return med.sentFp === calendarFingerprint(med)
+    ? '<span class="badge badge-sync sent">✓ Enviado al calendario</span>'
+    : '<span class="badge badge-stale sent">Avisos sin actualizar</span>';
+}
+
+/** Evento único dentro de 3 minutos para comprobar que el calendario avisa. */
+function testMed() {
+  const d = new Date(Date.now() + 3 * 60000 + 59999);
+  const day = toISODate(d);
+  return { id: `prueba-${Date.now()}`, name: TEST_NAME, dose: 'si lo ves, funciona', frequency: 'daily', interval: 8,
+    times: [minutesToTime(d.getHours() * 60 + d.getMinutes())], start: day, end: day, alarm: 0 };
 }
 
 /** Convierte un nombre en algo seguro para un nombre de archivo. */
@@ -828,26 +874,37 @@ function getEndMode() {
  */
 function onFrequencyChange(regenerate = true) {
   const isHours = getFrequency() === 'hours';
+  const wasHours = !$('#interval-field').classList.contains('hidden');
   $('#interval-field').classList.toggle('hidden', !isHours);
   $('#add-time').classList.toggle('hidden', isHours);
-  if (isHours && regenerate !== false) regenerateTimes();
+  if (regenerate !== false) {
+    if (isHours) regenerateTimes();
+    // Al dejar «cada X horas» quitamos las tomas calculadas: si no, se guardarían de más
+    else if (wasHours) setTimes([timesList.querySelector('input')?.value || '08:00']);
+    // Una semana de tratamiento semanal sería una sola toma: proponemos cuatro
+    if (getFrequency() === 'weekly' && $('#days').value === '7') $('#days').value = '28';
+  }
   updatePeriodSummary();
 }
 
+let lastEndMode = 'days';
+
 /** Muestra "Nº de días" o "Fecha de fin" según la opción elegida. */
 function onEndModeChange() {
-  const byDays = getEndMode() === 'days';
+  const mode = getEndMode();
+  const byDays = mode === 'days';
   $('#days').classList.toggle('hidden', !byDays);
-  $('#end').classList.toggle('hidden', byDays);
-  // Sincronizamos ambos valores para que el cambio sea transparente
+  $('#end').classList.toggle('hidden', mode !== 'date');
+  $('#ongoing-hint').classList.toggle('hidden', mode !== 'ongoing');
+  // Al salir de un modo pasamos su valor al otro para que el cambio sea transparente
   const start = $('#start').value;
-  if (start) {
-    if (byDays && $('#end').value) {
-      $('#days').value = Math.max(1, diffDays(parseDate(start), parseDate($('#end').value)) + 1);
-    } else if (!byDays) {
-      $('#end').value = toISODate(addDays(parseDate(start), Number($('#days').value || 1) - 1));
-    }
+  if (start && lastEndMode === 'date' && $('#end').value) {
+    $('#days').value = Math.max(1, diffDays(parseDate(start), parseDate($('#end').value)) + 1);
   }
+  if (start && mode === 'date' && lastEndMode !== 'date') {
+    $('#end').value = toISODate(addDays(parseDate(start), Number($('#days').value || 1) - 1));
+  }
+  lastEndMode = mode;
   updatePeriodSummary();
 }
 
@@ -856,7 +913,7 @@ function computeEndDate() {
   const start = $('#start').value;
   if (!start) return null;
   if (getEndMode() === 'date') return $('#end').value || null;
-  const days = Math.floor(Number($('#days').value));
+  const days = getEndMode() === 'ongoing' ? ONGOING_DAYS : Math.floor(Number($('#days').value));
   return days >= 1 ? toISODate(addDays(parseDate(start), days - 1)) : null;
 }
 
@@ -867,7 +924,9 @@ function updatePeriodSummary() {
   const el = $('#period-summary');
   if (!start || !end || end < start) { el.textContent = ''; return; }
   const days = diffDays(parseDate(start), parseDate(end)) + 1;
-  const extra = getFrequency() === 'alternate' ? ` · ${Math.ceil(days / 2)} días de toma` : '';
+  const step = FREQ_STEP[getFrequency()];
+  const doseDays = Math.ceil(days / step);
+  const extra = step > 1 ? ` · ${doseDays} día${doseDays > 1 ? 's' : ''} de toma` : '';
   el.textContent = `Del ${prettyDate(parseDate(start))} al ${prettyDate(parseDate(end))} · ${days} día${days > 1 ? 's' : ''}${extra}`;
 }
 
@@ -878,6 +937,7 @@ function updatePeriodSummary() {
 /** Carga un medicamento en el formulario para modificarlo. */
 function startEdit(med) {
   editingId = med.id;
+  lastEndMode = 'date';
   $('#name').value = med.name;
   $('#dose').value = med.dose;
   form.querySelector(`input[name="frequency"][value="${med.frequency}"]`).checked = true;
@@ -907,6 +967,7 @@ function startEdit(med) {
 function resetForm() {
   editingId = null;
   form.reset();
+  lastEndMode = 'days';
   $('#start').value = toISODate(new Date());
   setTimes(['08:00']);
   onFrequencyChange();
@@ -995,8 +1056,25 @@ async function onSubmit(e) {
   navigator.storage?.persist?.().catch(() => {}); // Pide al navegador que no borre los datos por falta de espacio
   render();
   resetForm();
-  toast(`«${name}» guardado.`);
-  $('#name').focus();
+  askNextStep(med);
+}
+
+/** Guardar no basta: sin pasar al calendario no suena nada. Lo decimos en el momento. */
+function askNextStep(med) {
+  const dialog = $('#n-dialog');
+  $('#nd-text').textContent = `«${med.name}» está en tu lista, pero todavía no te avisará. Los avisos los da tu calendario.`;
+  const choose = (action) => {
+    dialog.close();
+    const card = listEl.querySelector(`.med[data-id="${med.id}"]`);
+    card.scrollIntoView({ block: 'center' });
+    card.querySelector(`[data-action="${action}"]`).click();
+  };
+  $('#nd-main').textContent = IS_APPLE ? 'Añadir al calendario' : 'Añadir a Google Calendar';
+  $('#nd-other').textContent = IS_APPLE ? 'Uso Google Calendar' : 'Uso otro calendario';
+  const google = getClientId() ? 'g-sync' : 'google';
+  $('#nd-main').onclick = () => choose(IS_APPLE ? 'ics' : google);
+  $('#nd-other').onclick = () => choose(IS_APPLE ? google : 'ics');
+  if (!dialog.open) dialog.showModal();
 }
 
 function fail(msg, focusSel) {
@@ -1062,20 +1140,22 @@ function render() {
       : stale ? '<span class="badge badge-stale">Calendario desactualizado</span>'
       : '<span class="badge badge-sync">✓ En Google Calendar</span>';
 
+    const googleLabel = IS_APPLE ? 'Google Calendar' : 'Añadir a Google Calendar';
     // Botón de Google: conexión directa si está configurada; si no, enlaces manuales
     const googleBtn = hasClient
-      ? `<button type="button" class="btn btn-google btn-sm" data-action="g-sync">${synced ? 'Actualizar en Google' : 'Añadir a Google Calendar'}</button>
+      ? `<button type="button" class="btn ${IS_APPLE ? 'btn-google' : 'btn-main'} btn-sm" data-action="g-sync">${synced ? 'Actualizar en Google' : googleLabel}</button>
          ${synced ? '<button type="button" class="btn btn-danger-outline btn-sm" data-action="g-remove">Quitar del calendario</button>' : ''}`
-      : `<button type="button" class="btn btn-google btn-sm" data-action="google" aria-expanded="false">Añadir a Google Calendar</button>`;
+      : `<button type="button" class="btn ${IS_APPLE ? 'btn-google' : 'btn-main'} btn-sm" data-action="google" aria-expanded="false">${googleLabel}</button>`;
+    const fileBtn = `<button type="button" class="btn ${IS_APPLE ? 'btn-main' : 'btn-apple'} btn-sm" data-action="ics">${IS_APPLE ? 'Añadir al calendario' : 'Otro calendario'}</button>`;
 
     return `
-      <article class="med" data-id="${med.id}">
+      <article class="med${med.sentFp === calendarFingerprint(med) ? ' is-sent' : ''}" data-id="${med.id}">
         <div class="med-head">
           <div>
             <h3 class="med-name">${esc(med.name)}</h3>
             <div class="med-dose">${esc(med.dose)}</div>
           </div>
-          <div class="badges">${syncBadge}<span class="badge status ${badgeClass}">${badgeText}</span></div>
+          <div class="badges">${syncBadge}${sentBadge(med)}<span class="badge status ${badgeClass}">${badgeText}</span></div>
         </div>
 
         <div class="med-meta">
@@ -1088,8 +1168,7 @@ function render() {
         <div class="chips">${med.times.map((t) => `<span class="chip">${t}</span>`).join('')}</div>
 
         <div class="med-actions">
-          ${googleBtn}
-          <button type="button" class="btn btn-apple btn-sm" data-action="ics">Archivo .ics</button>
+          ${IS_APPLE ? fileBtn + googleBtn : googleBtn + fileBtn}
           <span class="spacer"></span>
           <button type="button" class="btn btn-ghost btn-sm" data-action="edit">Editar</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="delete">Eliminar</button>
@@ -1097,7 +1176,7 @@ function render() {
 
         ${hasClient ? '' : `
         <div class="gpanel hidden">
-          <p>Pulsa cada hora y guarda. Google usará el aviso habitual de tu calendario: antes de guardar, pon ${Number(med.alarm) > 0 ? `«${med.alarm} minutos antes»` : '«0 minutos antes»'}.</p>
+          <p>Pulsa ${calendarSeries(med).length > 1 ? 'cada botón' : 'el botón'}. En Google, cambia la notificación a <strong>${Number(med.alarm) > 0 ? `${med.alarm} minutos antes` : '0 minutos antes (a la hora)'}</strong> y guarda.</p>
           <div class="links">
             ${calendarSeries(med).map((s) => `
               <a class="btn btn-google btn-sm" target="_blank" rel="noopener noreferrer"
@@ -1110,6 +1189,15 @@ function render() {
 
 /** Delegación de eventos: un único listener para todos los botones del listado. */
 async function onListClick(e) {
+  const link = e.target.closest('.gpanel a');
+  if (link) {
+    // Marcamos cada toma abierta para no saltarse ninguna
+    link.classList.add('opened');
+    const panel = link.closest('.gpanel');
+    const owner = meds.find((m) => m.id === link.closest('.med').dataset.id);
+    if (owner && !panel.querySelector('a:not(.opened)')) markSent([owner]);
+    return;
+  }
   const btn = e.target.closest('button[data-action]');
   if (!btn) return;
   const card = btn.closest('.med');
@@ -1153,6 +1241,7 @@ async function onListClick(e) {
 
     case 'ics':
       downloadICS([med], `${slug(med.name)}.ics`);
+      markSent([med]);
       break;
 
     case 'delete': {
@@ -1210,18 +1299,18 @@ function cleanMed(m) {
   const alarm = Number(m.alarm);
   const out = {
     id, name, dose, times,
-    frequency: ['daily', 'hours', 'alternate'].includes(m.frequency) ? m.frequency : 'daily',
+    frequency: Object.hasOwn(FREQ_STEP, m.frequency) ? m.frequency : 'daily',
     interval: [4, 6, 8, 12, 24].includes(Number(m.interval)) ? Number(m.interval) : 8,
     start: m.start, end: m.end,
     alarm: alarm >= 0 && alarm <= 1440 ? alarm : 0
   };
-  ['createdAt', 'updatedAt', 'gSyncedAt', 'gFingerprint'].forEach((k) => { if (typeof m[k] === 'string') out[k] = m[k]; });
+  ['createdAt', 'updatedAt', 'gSyncedAt', 'gFingerprint', 'sentFp'].forEach((k) => { if (typeof m[k] === 'string') out[k] = m[k]; });
   return out;
 }
 
 function saveBackup() {
   if (!meds.length) return toast('Todavía no hay nada que copiar.', true);
-  const copy = meds.map(({ gSyncedAt, gFingerprint, ...med }) => med);
+  const copy = meds.map(({ gSyncedAt, gFingerprint, sentFp, ...med }) => med);
   const blob = new Blob([JSON.stringify({ app: APP_TAG, version: 1, meds: copy }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1248,7 +1337,7 @@ async function loadBackup(e) {
     list.forEach((m) => {
       const i = next.findIndex((x) => x.id === m.id);
       if (i < 0) { next.push(m); changed++; }
-      else if (date(m) > date(next[i])) { next[i] = { ...m, gSyncedAt: next[i].gSyncedAt, gFingerprint: next[i].gFingerprint }; changed++; }
+      else if (date(m) > date(next[i])) { next[i] = { ...m, gSyncedAt: next[i].gSyncedAt, gFingerprint: next[i].gFingerprint, sentFp: next[i].sentFp }; changed++; }
     });
     meds = next;
     if (!saveMeds()) { meds = previous; return; }
@@ -1331,7 +1420,18 @@ function init() {
 
   // Eventos del listado
   listEl.addEventListener('click', onListClick);
-  $('#export-all').addEventListener('click', () => downloadICS(meds, 'medicacion-completa.ics'));
+  $('#export-all').addEventListener('click', () => {
+    const current = meds.filter((m) => treatmentStatus(m) !== 'done');
+    if (!current.length) return toast('Todos los tratamientos han terminado.', true);
+    downloadICS(current, 'medicacion-completa.ics');
+    markSent(current);
+  });
+  $('#test-main').textContent = IS_APPLE ? 'Probar un aviso' : 'Probar en Google Calendar';
+  $('#test-other').textContent = IS_APPLE ? 'Probar en Google Calendar' : 'Probar en otro calendario';
+  const testFile = () => downloadICS([testMed()], 'aviso-de-prueba.ics');
+  const testGoogle = () => { const m = testMed(); window.open(googleCalendarUrl(m, buildSeries(m)[0]), '_blank', 'noopener'); };
+  $('#test-main').addEventListener('click', IS_APPLE ? testFile : testGoogle);
+  $('#test-other').addEventListener('click', IS_APPLE ? testGoogle : testFile);
 
   // Google Calendar
   $('#g-connect').addEventListener('click', onGoogleConnect);

@@ -8,7 +8,8 @@ Es un desarrollo sencillo de [Bervo](https://www.bervo.es/), una agencia de expe
 
 ## Qué hace
 
-- Tomas diarias, cada X horas o en días alternos.
+- Tomas diarias, cada X horas, en días alternos o una vez por semana, con fecha de fin o de forma continua.
+- Un aviso de prueba para comprobar que tu calendario suena.
 - Avisos en Google Calendar, o en Apple y Outlook con un archivo `.ics`.
 - Se instala en el teléfono y abre sin internet.
 - Copia de seguridad en un archivo que guarda cada persona.

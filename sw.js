@@ -1,5 +1,5 @@
 /* Guarda los archivos de la app para que abra sin internet. No guarda datos personales. */
-const CACHE = 'toma-a-tiempo-v3';
+const CACHE = 'toma-a-tiempo-v4';
 const FILES = ['./', 'styles.css', 'config.js', 'app.js', 'manifest.webmanifest', 'privacidad/',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

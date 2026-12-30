@@ -55,10 +55,11 @@
         <!-- Frecuencia -->
         <div class="field">
           <span class="field-label" id="freq-label">Frecuencia</span>
-          <div class="segmented" role="radiogroup" aria-labelledby="freq-label">
+          <div class="segmented seg-2x2" role="radiogroup" aria-labelledby="freq-label">
             <label><input type="radio" name="frequency" value="daily" checked><span>Diaria</span></label>
             <label><input type="radio" name="frequency" value="hours"><span>Cada X horas</span></label>
             <label><input type="radio" name="frequency" value="alternate"><span>Días alternos</span></label>
+            <label><input type="radio" name="frequency" value="weekly"><span>Una vez por semana</span></label>
           </div>
         </div>
 
@@ -93,21 +94,22 @@
           <div class="segmented" role="radiogroup" aria-labelledby="end-label" style="margin-bottom:10px">
             <label><input type="radio" name="endMode" value="days" checked><span>Nº de días</span></label>
             <label><input type="radio" name="endMode" value="date"><span>Fecha de fin</span></label>
+            <label><input type="radio" name="endMode" value="ongoing"><span>Continuo</span></label>
           </div>
           <input id="days" type="number" min="1" max="3650" value="7" aria-label="Número de días">
           <input id="end" type="date" class="hidden" aria-label="Fecha de fin">
           <p class="hint" id="period-summary"></p>
-          <p class="hint">¿Es para siempre? Pon 365 días. El último día, tu calendario te avisará para renovarlo.</p>
+          <p class="hint hidden" id="ongoing-hint">Crea avisos para un año. El último día, tu calendario te avisará para renovarlos.</p>
         </div>
 
         <!-- Alarma -->
         <div class="field">
-          <label for="alarm">Aviso previo</label>
+          <label for="alarm">¿Cuándo te avisamos?</label>
           <select id="alarm">
-            <option value="0">A la hora exacta</option>
+            <option value="0" selected>A la hora exacta</option>
             <option value="5">5 minutos antes</option>
             <option value="10">10 minutos antes</option>
-            <option value="15" selected>15 minutos antes</option>
+            <option value="15">15 minutos antes</option>
             <option value="30">30 minutos antes</option>
           </select>
         </div>
@@ -124,7 +126,7 @@
     <section class="card" aria-labelledby="list-title">
       <h2 id="list-title">
         <span>Mis medicamentos <span id="count" style="color:var(--text-muted);font-weight:500"></span></span>
-        <button type="button" class="btn btn-apple btn-sm hidden" id="export-all">Exportar todo (.ics)</button>
+        <button type="button" class="btn btn-apple btn-sm hidden" id="export-all">Pasar todos al calendario</button>
       </h2>
 
       <!-- Panel de conexión con Google Calendar -->
@@ -146,9 +148,14 @@
       <div id="med-list" class="med-list"></div>
 
       <div class="info">
-        <strong>El aviso te llega desde tu calendario.</strong> Añade cada medicina y permite las notificaciones del calendario en tu teléfono.<br>
-        <strong>Android o Gmail:</strong> usa el botón de Google Calendar y revisa los minutos de aviso.<br>
-        <strong>iPhone, Mac u Outlook:</strong> usa el archivo .ics y elige «Añadir todo».
+        <h3>¿Me avisará de verdad?</h3>
+        <p>El aviso lo da tu calendario, aunque esta app esté cerrada. Compruébalo ahora: crea un aviso para dentro de 3 minutos.</p>
+        <div class="data-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="test-main">Probar un aviso</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="test-other">Probar en otro calendario</button>
+        </div>
+        <p><strong>En Google Calendar,</strong> cambia la notificación a 0 minutos antes de guardar: si no, usará tu aviso habitual, que puede ser de una hora.</p>
+        <p>Si no suena, permite las notificaciones del calendario en los ajustes del teléfono y revisa que no esté en silencio.</p>
       </div>
 
       <div class="data">
@@ -183,6 +190,16 @@
   <div class="data-actions">
     <button type="button" class="btn btn-google" id="g-go" disabled>Continuar con Google</button>
     <button type="button" class="btn btn-ghost" data-close>Ahora no</button>
+  </div>
+</dialog>
+
+<dialog id="n-dialog" aria-labelledby="nd-title">
+  <h2 id="nd-title">Guardado. Falta un paso</h2>
+  <p id="nd-text"></p>
+  <div class="data-actions stack">
+    <button type="button" class="btn btn-primary" id="nd-main">Añadir al calendario</button>
+    <button type="button" class="btn btn-ghost" id="nd-other">Uso otro calendario</button>
+    <button type="button" class="btn btn-ghost" data-close>Lo haré después</button>
   </div>
 </dialog>
 
